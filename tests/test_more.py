@@ -3829,6 +3829,34 @@ class SeekableTest(PeekableMixinTests, TestCase):
         s.seek(0)  # Back to 0
         self.assertEqual(list(s), iterable)  # No difference in result
 
+    def test_relative_seek_past_end_with_lookahead(self):
+        # Unbounded caches retain absolute positions, even beyond exhaustion.
+        for observe in (
+            lambda s: None,
+            lambda s: s.peek(default=None),
+            bool,
+            lambda s: next(s, None),
+        ):
+            with self.subTest(observe=observe):
+                s = mi.seekable(range(10))
+                s.seek(15)
+                observe(s)
+                s.relative_seek(-5)
+                self.assertEqual(list(s), [])
+                s.relative_seek(-2)
+                self.assertEqual(list(s), [8, 9])
+
+    def test_relative_seek_bounded_cache_positions(self):
+        s = mi.seekable(range(20), maxlen=5)
+        list(s)
+        s.seek(20)
+        s.relative_seek(-2)
+        self.assertEqual(next(s), 18)
+        s = mi.seekable(count(), maxlen=2)
+        s.seek(10)
+        s.relative_seek(0)
+        self.assertEqual(next(s), 10)
+
     def test_elements(self):
         iterable = map(str, count())
 
