@@ -3141,6 +3141,13 @@ class seekable:
             try:
                 item = self._cache[self._index]
             except IndexError:
+                # An exhausted unbounded iterator can still have a requested
+                # position beyond its cache. Keep that position on failure.
+                if isinstance(self._cache, list) and self._index > len(self._cache):
+                    item = next(self._source)
+                    self._index = None
+                    self._cache.append(item)
+                    return item
                 self._index = None
             else:
                 self._index += 1
@@ -3178,7 +3185,12 @@ class seekable:
         self._index = index
         remainder = index - len(self._cache)
         if remainder > 0:
+            # Consume in normal forward mode, retaining an unreachable
+            # absolute position only for an unbounded cache.
+            self._index = None
             consume(self, remainder)
+            if isinstance(self._cache, list) and index > len(self._cache):
+                self._index = index
 
     def relative_seek(self, count):
         if self._index is None:
