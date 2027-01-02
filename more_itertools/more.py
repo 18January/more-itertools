@@ -2475,7 +2475,24 @@ class numeric_range(Sequence):
             yield start + i * step
 
     def count(self, value):
-        return int(value in self)
+        try:
+            first = self.index(value)
+        except ValueError:
+            return 0
+        if first + 1 == self._len or self[first + 1] != value:
+            return 1
+        return self._run_boundary(value, first + 2, self._len, True) - first
+
+    def _run_boundary(self, value, lo, hi, after):
+        # Rounding can collapse adjacent steps onto one value. On either
+        # side of a known match, equality changes at most once.
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if (self[mid] == value) == after:
+                lo = mid + 1
+            else:
+                hi = mid
+        return lo
 
     def index(self, value):
         if self._growing:
@@ -2500,6 +2517,8 @@ class numeric_range(Sequence):
         for candidate in (i, i + 1):
             if 0 <= candidate < self._len:
                 if self._start + candidate * self._step == value:
+                    if candidate and self[candidate - 1] == value:
+                        return self._run_boundary(value, 0, candidate - 1, False)
                     return candidate
 
         raise ValueError(f"{value} is not in numeric range")
